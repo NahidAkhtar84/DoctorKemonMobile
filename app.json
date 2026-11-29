@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "DoctorKemon",
+    "slug": "doctor-kemon",
+    "scheme": "doctorkemon",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.doctorkemon.app"
+    },
+    "android": {
+      "package": "com.doctorkemon.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true,
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#f3f7fa",
+          "dark": {
+            "backgroundColor": "#0a111d"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0277be",
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "\u09aa\u09cd\u09b0\u09c7\u09b8\u0995\u09cd\u09b0\u09bf\u09aa\u09b6\u09a8\u09c7\u09b0 \u099b\u09ac\u09bf \u09a4\u09c1\u09b2\u09a4\u09c7 \u0995\u09cd\u09af\u09be\u09ae\u09c7\u09b0\u09be \u09b2\u09be\u0997\u09ac\u09c7\u0964",
+          "photosPermission": "\u09aa\u09cd\u09b0\u09c7\u09b8\u0995\u09cd\u09b0\u09bf\u09aa\u09b6\u09a8\u09c7\u09b0 \u099b\u09ac\u09bf \u09ac\u09c7\u099b\u09c7 \u09a8\u09bf\u09a4\u09c7 \u0997\u09cd\u09af\u09be\u09b2\u09be\u09b0\u09bf \u09b2\u09be\u0997\u09ac\u09c7\u0964",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
