@@ -20,7 +20,24 @@ export type Appointment = {
   fee_type: string | null;
   fee_amount: string | null;
   prescription_count: number | null;
+  patient_contact_phone?: string | null;
+  is_time_manually_set?: boolean;
+  notes?: string | null;
+  follow_up_status?: 'pending' | 'booked' | null;
+  is_charity?: boolean;
+  charity_comment?: string | null;
+  assistant_note?: string | null;
+  booked_from_id?: string | null;
+  booked_by_patient?: boolean;
+  has_negative_activity?: boolean;
+  weight_kg?: number | string | null;
+  height_cm?: number | string | null;
+  pulse_bpm?: number | null;
+  blood_pressure?: string | null;
+  chamber_name?: string;
 };
+
+export type FeeType = 'new_patient' | 'old_patient' | 'other';
 
 export type QueueChamber = {
   id: string;
@@ -177,3 +194,102 @@ export const attachAppointmentRx = (appointmentId: string, fileIds: string[]) =>
 /** Next sitting at the chamber on or after today + N days. */
 export const followUpSuggest = (chamberId: string, days: number) =>
   api<{ follow_up_date: string }>(`scheduling/chambers/${chamberId}/follow-up-suggest/`, { query: { days } });
+
+/* ── Chamber day: settings, metrics, follow-ups, history ─────────── */
+
+export type ChamberSettings = {
+  slot_interval_minutes: number;
+  default_session_start_time: string | null;
+  open_to_take_appointment: boolean;
+  new_patient_fee: string | null;
+  old_patient_fee: string | null;
+  other_fee_default: string | null;
+  returning_threshold_days: number;
+  chamber_name: string;
+  visiting_hours: { day: string; visiting_hours_from: string; visiting_hours_to: string }[];
+};
+
+export const chamberSettings = (chamberId: string) => api<ChamberSettings>(`scheduling/chambers/${chamberId}/settings/`);
+export const saveChamberSettings = (chamberId: string, patch: Partial<ChamberSettings>) =>
+  api<ChamberSettings>(`scheduling/chambers/${chamberId}/settings/`, { method: 'PATCH', body: patch });
+
+export type DayMetrics = {
+  date: string;
+  bookings: number;
+  new_count: number;
+  returning_count: number;
+  consulted: number;
+  waiting: number;
+  not_arrived: number;
+  cancelled: number;
+  collected: number;
+};
+
+export const dayMetrics = (chamberId: string, date: string) =>
+  api<DayMetrics>(`scheduling/chambers/${chamberId}/day-metrics/`, { query: { date } });
+
+/** Pending follow-ups from today on; with `date`, the ones due that day (booked too when includeBooked). */
+export const chamberFollowUps = (chamberId: string, opts: { date?: string; includeBooked?: boolean } = {}) =>
+  api<Appointment[]>(`scheduling/chambers/${chamberId}/follow-ups/`, {
+    query: { date: opts.date, include_booked: opts.includeBooked ? 'true' : undefined },
+  });
+
+/** Books the follow-up on the source visit's follow_up_date; returns the new appointment. */
+export const bookFollowUpFor = (appointmentId: string) =>
+  api<Appointment>(`scheduling/appointments/${appointmentId}/book-follow-up/`, { method: 'POST', body: {} });
+
+export type HistoryQuery = {
+  range?: 'all';
+  from?: string;
+  to?: string;
+  page?: number;
+  page_size?: number;
+  date?: string;
+  q?: string;
+  status?: string;
+  gender?: 'M' | 'F' | 'O';
+  returning?: 'true' | 'false';
+};
+
+export type HistoryDay = { date: string; count: number; attended: number; consulted: number; booked: number };
+
+export type HistoryPage = {
+  from: string;
+  to: string;
+  focus_date: string | null;
+  histogram: HistoryDay[];
+  results: Appointment[];
+  count: number;
+  page: number;
+  page_size: number;
+  num_pages: number;
+};
+
+export const chamberHistory = (chamberId: string, q: HistoryQuery) =>
+  api<HistoryPage>(`scheduling/chambers/${chamberId}/appointments/history/`, { query: { page_size: 20, ...q } });
+
+/** Doctor-wide history across chambers (same shape). */
+export const doctorHistory = (q: HistoryQuery & { chamber_id?: string }) =>
+  api<HistoryPage>('scheduling/doctor/appointments/history/', { query: { page_size: 20, ...q } });
+
+export const appointmentRx = (appointmentId: string) =>
+  api<{ prescriptions: Rx[]; upload_enabled: boolean }>(`scheduling/appointments/${appointmentId}/prescriptions/`);
+
+export const deleteAppointmentRx = (appointmentId: string, docId: string) =>
+  api<{ prescriptions: Rx[] }>(`scheduling/appointments/${appointmentId}/prescriptions/${docId}/`, { method: 'DELETE' });
+
+/* ── Patient: access requests, tokens ─────────── */
+
+export type AccessRequest = {
+  id: string;
+  doctor_name: string;
+  status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'REVOKED';
+  requested_at: string;
+  decided_at: string | null;
+};
+
+export const historyAccessRequests = () => api<AccessRequest[]>('scheduling/patient/history-access/');
+export const decideHistoryAccess = (id: string, action: 'approve' | 'decline' | 'revoke') =>
+  api<{ id: string; status: AccessRequest['status'] }>(`scheduling/patient/history-access/${id}/`, { method: 'POST', body: { action } });
+
+export const patientUpcoming = () => api<PatientAppointment[] | Page<PatientAppointment>>('scheduling/patient/appointments/', { query: { section: 'upcoming' } });

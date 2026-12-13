@@ -91,6 +91,7 @@ Practical Bangla means the words people actually say, including loanwords: স�
 | Prescription hint | ছবি তুললে সাথে সাথে যুক্ত হয়ে যায় | ছবি তুললেই হিস্ট্রিতে জমা থাকবে |
 | Prescription button | স্ক্যান | ছবি তুলুন |
 | Snack, scanner | ডকুমেন্ট স্ক্যানার খুলবে · কিনারা নিজে থেকে কাটবে | Dropped in v1: the app uses the system camera with an optional crop box, so it must not promise automatic edge-cropping |
+| Login (all) | — | **Superseded 2026-12-14:** the login screen is English for every role (Latin digits, no helper lines); strings live in `strings.ts` `login`. Rows below are history. |
 | Login, terms | চালিয়ে গেলে শর্তাবলী ও প্রাইভেসি পলিসি মেনে নিচ্ছেন | কোড চাইলে আমাদের শর্ত আর প্রাইভেসি পলিসি মেনে নিচ্ছেন |
 | Login, code sent | … ৬ ডিজিটের কোড পাঠানো হয়েছে | … নম্বরে ৪ ডিজিটের একটা কোড পাঠিয়েছি |
 | Login, autofill | মেসেজ থেকে কোড নিজে থেকেই বসে যাবে | মেসেজ এলে কোড নিজেই বসে যাবে |
@@ -100,7 +101,11 @@ Practical Bangla means the words people actually say, including loanwords: স�
 | Lock screen actions | ম্যাপ / চেম্বারে কল | ম্যাপ দেখুন / কল দিন |
 | Login, two accounts on one phone | (new) | কোন অ্যাকাউন্টে ঢুকবেন? / এই নম্বরে দুইটা অ্যাকাউন্ট আছে / রোগী হিসেবে / ডাক্তার হিসেবে |
 | Login, wrong code | (new) | কোডটা মেলেনি। আবার লিখুন |
-| Login, doctor not registered | (new) | এই নম্বরে ডাক্তার অ্যাকাউন্ট নেই। ওয়েবসাইটে রেজিস্টার করে তারপর অ্যাপে ঢুকুন। |
+| Login, new number | (new) | নতুন অ্যাকাউন্ট খুলুন / … নম্বরে এখনো কোনো অ্যাকাউন্ট নেই। আপনি কে? / আমি রোগী · সিরিয়াল নেব, ডাক্তার খুঁজব / আমি ডাক্তার · চেম্বার আর রোগী সামলাব / অ্যাসিস্ট্যান্ট? "আমি রোগী" বেছে নিন… Replaces "register on the website": both roles sign up in the app, same fields as the web modal |
+| Login, sign-up details | (web modal) | Patient: আপনার নাম দিন / নাম. Doctor: আপনার পরিচয় দিন / নাম (ইংরেজিতে) / নাম (বাংলায়) / বিএমডিসি নম্বর / ইমেইল (না দিলেও চলবে). Consents, unticked by default: যা লিখেছি সব সঠিক / শর্ত আর প্রাইভেসি পলিসি মেনে নিচ্ছি. Asked before the code is sent |
+| Login, code timers | (new) | কোডটা আর ১:৫৮ চলবে / কোডের সময় শেষ। নতুন কোড চান / আজ আর ২ বার কোড চাইতে পারবেন (shown at ৩ or fewer). Times come from the server's expires_in / resend_after, never a fixed number |
+| Login, code still live | (new) | … নম্বরে একটু আগেই কোড পাঠানো হয়েছে। সেটাই লিখুন (server cooldown; the app goes to the code screen instead of showing an error) |
+| Login, errors | (raw server English) | আজ অনেকবার কোড চাওয়া হয়েছে। কাল আবার চেষ্টা করুন / কোড পাঠানো যায়নি। একটু পরে আবার চেষ্টা করুন / এই বিএমডিসি নম্বরে আগেই অ্যাকাউন্ট খোলা হয়েছে / সার্ভারে সমস্যা হচ্ছে। একটু পরে আবার চেষ্টা করুন |
 | Ticket, queue not started | (new) | ডাক্তার এখনো শুরু করেননি |
 | Ticket, ETA | (prototype) | Not shown in v1: the API has no per-patient time, so no minutes are invented |
 | Visits, review form | (web labels) | চেম্বারের অভিজ্ঞতা কেমন ছিল? (১–১০) / অন্যদের এই ডাক্তার রেকমেন্ড করবেন? হ্যাঁ / না / ডাক্তারের চিকিৎসায় উপকার পেয়েছেন? হ্যাঁ, সুস্থ হয়েছি / না, এখনো হইনি / (if not) ওষুধ ও পরামর্শ ঠিকমতো মেনে চলেছেন? হ্যাঁ / না / আংশিক. Same wording as the web form. Outcome has two answers, not three. Symptoms are not asked in the app yet |
@@ -127,3 +132,10 @@ Practical Bangla means the words people actually say, including loanwords: স�
 | Snack, follow-up | (new) | Follow-up for Rokeya Begum · Sun 13 Dec |
 | Patient history | (new) | First visit. Nothing on file yet. / Visits with other doctors stay hidden until the patient shares them. |
 | Account, switch | (new) | Switch to patient account · Same phone number, no new code needed |
+
+## 6. Strings for the ported web features (2026-12-14)
+
+- Shared desk (doctor English / assistant Bangla): `src/i18n/desk.ts` — day picker, metrics, appointment sheet, follow-ups, history, chamber settings.
+- Doctor-only screens (tabs, insights, earnings, reminders, reviews, profile views, profile, plan): `src/i18n/doctorApp.ts`.
+- Add-patient sheet in English for the doctor: `strings.ts` `addPatientEn` (same keys as `assistant.add`).
+- Patient tabs added inline Bangla (appointments, profile, filters, access requests). Banned words stay banned (তথ্য, সংরক্ষণ, প্রদান, সম্পন্ন).

@@ -77,3 +77,8 @@ export function bookFollowUp(token: string, date: string) {
     auth: false,
   });
 }
+
+/** Removes one of the patient's own prescription photos from a visit. */
+export function deleteVisitRx(appointmentId: string, docId: string) {
+  return api<{ prescriptions?: VisitRx[] } | null>(`reviews/appointment/${appointmentId}/prescription/${docId}/`, { method: 'DELETE' });
+}

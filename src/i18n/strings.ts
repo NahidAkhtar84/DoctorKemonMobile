@@ -4,26 +4,64 @@
  * Bangla strings take numbers already converted to Bangla digits.
  */
 
+/** Login is shown before a role is known, so it is plain English for everyone. */
 export const login = {
-  title: 'ফোন নম্বর দিয়ে ঢুকুন',
-  lead: 'রোগী, ডাক্তার বা অ্যাসিস্ট্যান্ট সবার জন্য একটাই অ্যাপ। পাসওয়ার্ড লাগবে না।',
-  phonePlaceholder: '১৭XX XXXXXX',
-  sendCode: 'কোড পাঠান',
-  terms: 'কোড চাইলে আমাদের শর্ত আর প্রাইভেসি পলিসি মেনে নিচ্ছেন',
-  changeNumber: 'নম্বর বদলান',
-  codeTitle: 'কোডটা দিন',
-  codeSent: (phone: string) => `+৮৮০ ${phone} নম্বরে ৪ ডিজিটের একটা কোড পাঠিয়েছি`,
-  autofill: 'মেসেজ এলে কোড নিজেই বসে যাবে',
-  matched: 'কোড মিলেছে',
-  resendWait: (t: string) => `কোড আসেনি? ${t} পর আবার চাইতে পারবেন`,
-  resend: 'আবার কোড পাঠান',
-  whichAccount: 'কোন অ্যাকাউন্টে ঢুকবেন?',
-  whichAccountLead: 'এই নম্বরে দুইটা অ্যাকাউন্ট আছে',
-  asDoctor: 'ডাক্তার হিসেবে',
-  asPatient: 'রোগী হিসেবে',
-  wrongCode: 'কোডটা মেলেনি। আবার লিখুন',
-  offline: 'নেট নেই। নেট এলে আবার চেষ্টা করুন',
-  doctorNotRegistered: 'এই নম্বরে ডাক্তার অ্যাকাউন্ট নেই। ওয়েবসাইটে রেজিস্টার করে তারপর অ্যাপে ঢুকুন।',
+  title: 'Sign in',
+  phoneLabel: 'Mobile number',
+  phonePlaceholder: '1XXX XXXXXX',
+  badPhone: 'Enter a valid Bangladeshi mobile number',
+  next: 'Continue',
+  terms: 'By continuing, you agree to our Terms and Privacy Policy',
+  changeNumber: 'Change number',
+  back: 'Back',
+
+  // Which account
+  whichAccount: 'Choose an account',
+  newTitle: 'Create an account',
+  asPatient: 'Patient',
+  asDoctor: 'Doctor',
+
+  // Sign-up details (new account)
+  aboutYou: 'Your name',
+  aboutDoctor: 'Your details',
+  name: 'Full name',
+  namePlaceholder: 'Rafiqul Islam',
+  nameEn: 'Name in English',
+  nameEnPlaceholder: 'Dr. Rafiqul Islam',
+  nameBn: 'Name in Bangla',
+  nameBnPlaceholder: 'ডাঃ রফিকুল ইসলাম',
+  bmdc: 'BMDC number',
+  bmdcPlaceholder: 'A-12345',
+  email: 'Email (optional)',
+  emailPlaceholder: 'you@example.com',
+  badEmail: 'Enter a valid email',
+  consentTrue: 'The details I have given are correct',
+  consentTerms: 'I agree to the Terms and Privacy Policy',
+  sendCode: 'Send code',
+  bmdcTaken: 'This BMDC number is already registered',
+
+  // Code
+  codeTitle: 'Enter code',
+  codeSent: (phone: string) => `Sent to ${phone}`,
+  codeStillValid: (phone: string) => `A code was just sent to ${phone}`,
+  validFor: (t: string) => `Expires in ${t}`,
+  expired: 'Code expired',
+  checking: 'Verifying…',
+  submitCode: 'Sign in',
+  submitRegister: 'Create account',
+  resendWait: (t: string) => `Resend code in ${t}`,
+  resend: 'Resend code',
+  resent: 'New code sent',
+  dailyLeft: (n: number) => `${n} ${n === 1 ? 'code' : 'codes'} left today`,
+
+  // Errors
+  wrongCode: 'Incorrect code',
+  dailyLimit: 'Too many codes today. Try again tomorrow',
+  smsFailed: "Couldn't send the code. Try again shortly",
+  tooMany: 'Too many attempts. Try again shortly',
+  startOver: 'Something went wrong. Start again',
+  serverDown: "Can't reach the server. Try again shortly",
+  offline: 'No internet connection',
 };
 
 export const assistant = {
@@ -85,6 +123,34 @@ export const assistant = {
     inactiveBody: 'তবুও এই দিনের সিরিয়াল দেবেন?',
     inactiveYes: 'হ্যাঁ, সিরিয়াল দিন',
   },
+};
+
+/** The desk's add-patient sheet in English, for the doctor (same keys as assistant.add). */
+export const addPatientEn: typeof assistant.add & { years: (n: string) => string; offline: string } = {
+  open: 'Add patient',
+  title: 'Add patient',
+  cancel: 'Cancel',
+  close: 'Close',
+  phone: 'Phone number',
+  hint: 'Returning patients fill in from their last visit',
+  match: (name: string) => `Visited before: ${name}`,
+  name: 'Patient name',
+  namePlaceholder: 'Full name',
+  gender: 'Gender',
+  female: 'Female',
+  male: 'Male',
+  age: 'Age',
+  agePlaceholder: 'Years',
+  serialWillBe: 'Serial will be',
+  submit: (s: string) => `Give serial ${s}`,
+  submitPlain: 'Give serial',
+  snack: (name: string, s: string) => `Serial ${s} for ${name}`,
+  snackCancelled: (s: string) => `Serial ${s} cancelled`,
+  inactiveTitle: 'You don’t usually sit on this day',
+  inactiveBody: 'Book this day anyway?',
+  inactiveYes: 'Yes, book',
+  years: (n: string) => `${n} yrs`,
+  offline: 'No internet connection',
 };
 
 export const patient = {

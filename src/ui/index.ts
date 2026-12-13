@@ -12,3 +12,6 @@ export * from './Row';
 export type { IconName } from './icons';
 export * from './QueueHeaderSub';
 export * from './Choice';
+export * from './Dialog';
+export * from './TabBar';
+export * from './Field';

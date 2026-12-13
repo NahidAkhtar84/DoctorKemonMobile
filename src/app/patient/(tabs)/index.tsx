@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { doctorNameBn, searchDoctors, type DoctorCard } from '@/api/doctors';
+import { districts, divisions, doctorNameBn, searchDoctors, specializationGroups, type DoctorCard, type Place, type SearchFilters } from '@/api/doctors';
 import { patientAppointments, patientQueue, type PatientAppointment } from '@/api/scheduling';
 import { bnDigits, relativeDayBn, taka, todayISO } from '@/i18n/format';
 import { patient as t } from '@/i18n/strings';
 import { fonts, usePalette } from '@/theme';
-import { Card, Desk, Empty, Groove, HeaderIcon, HomeHeader, Icon, Row, SectionHead, Text } from '@/ui';
+import { Card, Chip, Choice, Desk, Empty, Groove, HomeHeader, Icon, Row, SectionHead, Sheet, SmallKey, Text } from '@/ui';
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value);
@@ -22,25 +22,26 @@ function useDebounced<T>(value: T, ms: number) {
 
 export default function PatientHome() {
   const p = usePalette();
-  const router = useRouter();
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim(), 350);
 
   const upcoming = useQuery({ queryKey: ['patient-upcoming'], queryFn: () => patientAppointments('upcoming', 1) });
-  const doctors = useQuery({ queryKey: ['doctors', search], queryFn: () => searchDoctors(search) });
+  const [filters, setFilters] = useState<SearchFilters & { specName?: string; placeName?: string }>({});
+  const [panel, setPanel] = useState<'spec' | 'place' | null>(null);
+  const { specName, placeName, ...apiFilters } = filters;
+  const doctors = useInfiniteQuery({
+    queryKey: ['doctors', search, apiFilters],
+    queryFn: ({ pageParam }) => searchDoctors(search, pageParam, apiFilters),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (last.next ? all.length + 1 : undefined),
+  });
+  const doctorList = doctors.data?.pages.flatMap((pg) => pg.results) ?? [];
   const next = upcoming.data?.results.find((a) => a.status === 'SCHEDULED' || a.status === 'ATTENDED');
 
   return (
     <Desk>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
-        <HomeHeader
-          actions={
-            <>
-              <HeaderIcon name="history" label={t.history} onPress={() => router.push('/patient/visits')} />
-              <HeaderIcon name="user" label={t.account} onPress={() => router.push('/account')} />
-            </>
-          }
-        />
+        <HomeHeader />
         <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
           <Text display size={30} accessibilityRole="header">
             {t.hero1} <Text display size={30} tone="tint">{t.hero2}</Text>
@@ -73,14 +74,20 @@ export default function PatientHome() {
           />
         </View>
 
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 10 }}>
+          <Chip tone={specName ? 'tint' : 'plain'} label={specName ?? 'বিশেষজ্ঞ'} icon="cd" onPress={() => setPanel('spec')} />
+          <Chip tone={placeName ? 'tint' : 'plain'} label={placeName ?? 'এলাকা'} icon="cd" onPress={() => setPanel('place')} />
+          {specName || placeName ? <Chip label="সব দেখুন" icon="x" onPress={() => setFilters({})} /> : null}
+        </View>
+
         {next ? <TicketStub a={next} /> : null}
 
         <SectionHead title={t.doctors} />
         <Card>
           {doctors.isLoading ? (
             <ActivityIndicator style={{ padding: 20 }} color={p.tint} />
-          ) : doctors.data?.results.length ? (
-            doctors.data.results.map((d, i) => (
+          ) : doctorList.length ? (
+            doctorList.map((d, i) => (
               <View key={d.id}>
                 {i ? <Groove inset={70} /> : null}
                 <DoctorRow d={d} />
@@ -90,7 +97,25 @@ export default function PatientHome() {
             <Empty>{t.noDoctors}</Empty>
           )}
         </Card>
+        {doctors.hasNextPage ? (
+          <View style={{ alignItems: 'center', marginTop: 14 }}>
+            <SmallKey label={doctors.isFetchingNextPage ? '…' : 'আরও ডাক্তার দেখুন'} onPress={() => void doctors.fetchNextPage()} />
+          </View>
+        ) : null}
       </ScrollView>
+      <FilterSheet
+        kind={panel}
+        onClose={() => setPanel(null)}
+        onSpec={(g) => setFilters((f) => ({ ...f, specialization_group_ids: g?.id, specName: g ? g.name_bn || g.name_en : undefined }))}
+        onPlace={(division, district) =>
+          setFilters((f) => ({
+            ...f,
+            division_id: district ? undefined : division?.id,
+            district_id: district?.id,
+            placeName: district ? district.name_bn || district.name_en : division ? division.name_bn || division.name_en : undefined,
+          }))
+        }
+      />
     </Desk>
   );
 }
@@ -169,5 +194,56 @@ function TicketStub({ a }: { a: PatientAppointment }) {
         <Icon name="cr" size={18} color={p.label3} />
       </LinearGradient>
     </Pressable>
+  );
+}
+
+/** Narrow the doctor list by specialty, or by division then district (the web home's filters). */
+function FilterSheet({ kind, onClose, onSpec, onPlace }: { kind: 'spec' | 'place' | null; onClose: () => void; onSpec: (g: Place | null) => void; onPlace: (division: Place | null, district: Place | null) => void }) {
+  const p = usePalette();
+  const specs = useQuery({ queryKey: ['spec-groups'], queryFn: specializationGroups, enabled: kind === 'spec', staleTime: Infinity });
+  const divs = useQuery({ queryKey: ['divisions'], queryFn: divisions, enabled: kind === 'place', staleTime: Infinity });
+  const [division, setDivision] = useState<Place | null>(null);
+  const dists = useQuery({ queryKey: ['districts', division?.id], queryFn: () => districts(division!.id), enabled: !!division, staleTime: Infinity });
+  const name = (x: Place) => x.name_bn || x.name_en;
+  const pick = (list: Place[] | undefined, onPick: (x: Place) => void) =>
+    !list ? (
+      <ActivityIndicator color={p.tint} style={{ marginTop: 20 }} />
+    ) : (
+      <Choice<string> options={list.map((x) => ({ value: x.id, label: name(x) }))} value={null} onChange={(id) => id && onPick(list.find((x) => x.id === id)!)} />
+    );
+
+  return (
+    <Sheet visible={!!kind} onClose={onClose} title={kind === 'spec' ? 'কোন বিষয়ের ডাক্তার' : 'কোন এলাকায়'} closeLabel="বন্ধ করুন">
+      <View style={{ marginTop: 8 }}>
+        {kind === 'spec'
+          ? pick(specs.data, (g) => {
+              onSpec(g);
+              onClose();
+            })
+          : division
+            ? (
+              <>
+                <Text size={14} tone="label2" style={{ marginBottom: 10 }}>
+                  {name(division)}
+                </Text>
+                <View style={{ marginBottom: 12 }}>
+                  <Chip
+                    tone="tint"
+                    label={`পুরো ${name(division)} বিভাগ`}
+                    onPress={() => {
+                      onPlace(division, null);
+                      onClose();
+                    }}
+                  />
+                </View>
+                {pick(dists.data, (d) => {
+                  onPlace(division, d);
+                  onClose();
+                })}
+              </>
+            )
+            : pick(divs.data, setDivision)}
+      </View>
+    </Sheet>
   );
 }

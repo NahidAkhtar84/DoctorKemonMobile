@@ -1,8 +1,9 @@
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { api } from '@/api/client';
+import { ask } from '@/ui/Dialog';
 
 export type PhotoSource = 'camera' | 'library';
 
@@ -56,10 +57,10 @@ export function choosePhotoSource(labels: { title: string; camera: string; libra
       );
       return;
     }
-    Alert.alert(labels.title, undefined, [
-      { text: labels.camera, onPress: () => resolve('camera') },
-      { text: labels.library, onPress: () => resolve('library') },
-      { text: labels.cancel, style: 'cancel', onPress: () => resolve(null) },
-    ], { cancelable: true, onDismiss: () => resolve(null) });
+    ask(labels.title, undefined, [
+      { label: labels.camera, onPress: () => resolve('camera') },
+      { label: labels.library, onPress: () => resolve('library') },
+      { label: labels.cancel, style: 'cancel', onPress: () => resolve(null) },
+    ]);
   });
 }

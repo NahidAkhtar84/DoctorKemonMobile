@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
@@ -12,10 +12,15 @@ import { groupLocal, toLocalDigits } from '@/lib/phone';
 import { deleteAccount, signOutEverywhere, switchAccount } from '@/state/account';
 import { useSession } from '@/state/session';
 import { useLang, usePalette } from '@/theme';
-import { BackHeader, Card, Desk, Groove, Icon, Row, Text, type IconName } from '@/ui';
+import { ask, BackHeader, Card, Desk, Groove, HomeHeader, Icon, Row, Text, type IconName } from '@/ui';
 
 /** Who is signed in, the twin account on the same phone, sign out, and delete. */
 export default function Account() {
+  return <AccountScreen />;
+}
+
+/** Also mounted as the assistant's and patient's Account/Profile tab (`tab`): no back key there. */
+export function AccountScreen({ tab, children }: { tab?: boolean; children?: React.ReactNode }) {
   const p = usePalette();
   const router = useRouter();
   const lang = useLang();
@@ -29,7 +34,7 @@ export default function Account() {
   const canSwitch = user?.kind === 'doctor' || (user?.kind === 'patient' && !!meta.data?.available_roles.includes('doctor'));
   const target = user?.kind === 'doctor' ? t.patientRole : t.doctorRole;
 
-  const fail = (e: unknown) => Alert.alert(e instanceof OfflineError ? (lang === 'en' ? 'You are offline.' : 'নেট নেই।') : e instanceof Error ? e.message : String(e));
+  const fail = (e: unknown) => ask(e instanceof OfflineError ? (lang === 'en' ? 'You are offline.' : 'নেট নেই।') : e instanceof Error ? e.message : String(e));
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -44,14 +49,9 @@ export default function Account() {
   }
 
   const confirm = (title: string, body: string | undefined, yes: string, fn: () => Promise<void>) => {
-    if (Platform.OS === 'web') {
-      // Alert buttons do not exist on web.
-      if (window.confirm(body ? `${title}\n\n${body}` : title)) void run(fn);
-      return;
-    }
-    Alert.alert(title, body, [
-      { text: t.cancel, style: 'cancel' },
-      { text: yes, style: 'destructive', onPress: () => void run(fn) },
+    ask(title, body, [
+      { label: yes, style: 'destructive', onPress: () => void run(fn) },
+      { label: t.cancel, style: 'cancel' },
     ]);
   };
 
@@ -61,8 +61,9 @@ export default function Account() {
 
   return (
     <Desk>
-      <BackHeader title={t.title} onBack={back} backLabel={t.back} />
-      <ScrollView contentContainerStyle={{ paddingTop: 8, paddingBottom: 40, gap: 18 }}>
+      {tab ? <HomeHeader title={t.title} /> : <BackHeader title={t.title} onBack={back} backLabel={t.back} />}
+      <ScrollView contentContainerStyle={{ paddingTop: 8, paddingBottom: 40, gap: 18 }} keyboardShouldPersistTaps="handled">
+        {children ?? (
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
             <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: p.tintSoft, boxShadow: p.shadow.well, alignItems: 'center', justifyContent: 'center' }}>
@@ -80,6 +81,7 @@ export default function Account() {
             </View>
           </View>
         </Card>
+        )}
 
         {canSwitch ? (
           <Card>

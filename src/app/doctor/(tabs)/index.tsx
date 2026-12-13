@@ -1,14 +1,20 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OfflineError } from '@/api/client';
 import { attachAppointmentRx, type Appointment } from '@/api/scheduling';
+import { AddPatientSheet } from '@/components/AddPatientSheet';
+import { AppointmentSheet } from '@/components/AppointmentSheet';
+import { ChamberSettingsSheet } from '@/components/ChamberSettingsSheet';
+import { RemarksSheet } from '@/components/ChamberTeamSheets';
+import { DayStepper } from '@/components/DayStepper';
+import { MetricsStrip } from '@/components/MetricsStrip';
 import { SetFollowUpSheet } from '@/components/SetFollowUpSheet';
+import { dx } from '@/i18n/doctorApp';
 import { capturePrescription, choosePhotoSource, PermissionDenied } from '@/native/prescriptionPhoto';
 import { doctor as t } from '@/i18n/strings';
-import { dayLabel, taka } from '@/i18n/format';
+import { dayLabel } from '@/i18n/format';
 import { useQueue } from '@/state/queue';
 import { usePalette } from '@/theme';
 import {
@@ -28,21 +34,27 @@ import {
   Text,
   TokenBoard,
   useSnack,
+  ask,
 } from '@/ui';
 
-const BAR = 64 + 24;
+const BAR = 64 + 12;
 
 export default function DoctorToday() {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const show = useSnack((s) => s.show);
   const q = useQueue();
-  const { serving, waiting, booked, done, total, collected } = q.sections;
+  const { serving, waiting, booked, done, total } = q.sections;
   const [doneOpen, setDoneOpen] = useState(false);
   const nextUp = waiting[0];
   const [followUpFor, setFollowUpFor] = useState<Appointment | null>(null);
   const [rxBusy, setRxBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'remarks' | 'add' | null>(null);
+  const opened = openId ? ((q.day.data ?? []).find((a) => a.id === openId) ?? null) : null;
+  const isToday = !!q.date && q.date === q.today;
+  /** The Next key only docks when it has a job: someone to call, or someone to finish. */
+  const dock = isToday && (!!nextUp || !!serving);
 
   const openHistory = (a: Appointment) => router.push({ pathname: '/doctor/patient', params: { phone: a.patient_phone, name: a.patient_name } });
 
@@ -57,7 +69,7 @@ export default function DoctorToday() {
       void q.day.refetch();
       show({ message: t.rxAdded(a.patient_name) });
     } catch (e) {
-      Alert.alert(e instanceof PermissionDenied ? t.permission : e instanceof OfflineError ? t.offline : t.rxFailed);
+      ask(e instanceof PermissionDenied ? t.permission : e instanceof OfflineError ? t.offline : t.rxFailed);
     } finally {
       setRxBusy(false);
     }
@@ -94,9 +106,12 @@ export default function DoctorToday() {
     <HomeHeader
       title={t.title}
       actions={
-        <HeaderIcon name="user" label={t.account} onPress={() => router.push('/account')} />
+        <>
+          <HeaderIcon name="flag" label={dx.today.remarks} onPress={() => setSheet('remarks')} />
+          <HeaderIcon name="sliders" label={dx.today.settings} onPress={() => setSheet('settings')} />
+        </>
       }
-      sub={<QueueHeaderSub chamber={q.chamber} chambers={q.chambers} date={q.date} onPick={q.setChamberId} pickTitle="Chamber" />}
+      sub={<QueueHeaderSub chamber={q.chamber} chambers={q.chambers} date={null} onPick={q.setChamberId} pickTitle="Chamber" />}
     />
   );
 
@@ -122,30 +137,15 @@ export default function DoctorToday() {
   return (
     <Desk>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: BAR + insets.bottom + 24 }}
-        refreshControl={<RefreshControl refreshing={q.day.isRefetching} onRefresh={() => void q.day.refetch()} tintColor={p.tint} />}
+        contentContainerStyle={{ paddingBottom: (dock ? BAR : 0) + 24 }}
+        refreshControl={<RefreshControl refreshing={q.day.isRefetching} onRefresh={q.refresh} tintColor={p.tint} />}
       >
         {header}
 
-        <Card flat style={{ marginTop: 4 }}>
-          <View style={{ flexDirection: 'row' }}>
-            {[
-              [String(total), t.booked],
-              [String(total - booked.length), t.arrived],
-              [String(done.length), t.consulted],
-              [collected >= 1000 ? `৳${(collected / 1000).toFixed(1)}k` : taka(collected, 'en'), t.collected],
-            ].map(([v, l], i) => (
-              <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: p.sep }}>
-                <Text display size={20}>
-                  {v}
-                </Text>
-                <Text size={12} tone="label2">
-                  {l}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </Card>
+        {q.date && q.today ? (
+          <DayStepper date={q.date} today={q.today} onChange={q.setDate} visitingDays={q.chamber.visiting_days} pastDays={365} />
+        ) : null}
+        <MetricsStrip m={q.metrics.data} />
 
         <View style={{ marginTop: 12 }}>
           {serving ? (
@@ -171,7 +171,7 @@ export default function DoctorToday() {
               </View>
               <Groove inset={0} />
               <View style={{ flexDirection: 'row', gap: 8, padding: 10 }}>
-                <Key compact variant="plain" label={t.history} onPress={() => openHistory(serving)} style={{ flex: 1, height: 46 }} />
+                <Key compact variant="plain" label="Details" onPress={() => setOpenId(serving.id)} style={{ flex: 1, height: 46 }} />
                 <Key compact variant="tonal" label={t.addRx} trailing="camera" busy={rxBusy} onPress={() => addRx(serving)} style={{ flex: 1, height: 46 }} />
                 <Key compact variant="tonal" label={t.setFollowUp} onPress={() => setFollowUpFor(serving)} style={{ flex: 1, height: 46 }} />
               </View>
@@ -189,7 +189,7 @@ export default function DoctorToday() {
             waiting.map((a, i) => (
               <View key={a.id}>
                 {i ? <Groove /> : null}
-                <Row leading={<SerialBadge value={String(a.serial_number)} state="arrived" />} title={a.patient_name} meta={meta(a)} trailing={feeChip(a)} onPress={() => openHistory(a)} />
+                <Row leading={<SerialBadge value={String(a.serial_number)} state="arrived" />} title={a.patient_name} meta={meta(a)} trailing={feeChip(a)} onPress={() => setOpenId(a.id)} />
               </View>
             ))
           ) : (
@@ -197,13 +197,22 @@ export default function DoctorToday() {
           )}
         </Card>
 
-        <SectionHead title={t.notArrived(booked.length)} />
+        <SectionHead
+          title={t.notArrived(booked.length)}
+          right={
+            !q.isPast ? (
+              <Text size={13.5} weight="semibold" tone="tint" onPress={() => setSheet('add')} accessibilityRole="button">
+                {`+ ${dx.today.addPatient}`}
+              </Text>
+            ) : undefined
+          }
+        />
         <Card>
           {booked.length ? (
             booked.map((a, i) => (
               <View key={a.id}>
                 {i ? <Groove /> : null}
-                <Row leading={<SerialBadge value={String(a.serial_number)} />} title={a.patient_name} meta={meta(a)} trailing={feeChip(a)} onPress={() => openHistory(a)} />
+                <Row leading={<SerialBadge value={String(a.serial_number)} />} title={a.patient_name} meta={meta(a)} trailing={feeChip(a)} onPress={() => setOpenId(a.id)} />
               </View>
             ))
           ) : (
@@ -226,7 +235,7 @@ export default function DoctorToday() {
                 {done.map((a, i) => (
                   <View key={a.id}>
                     {i ? <Groove /> : null}
-                    <Row leading={<SerialBadge value={String(a.serial_number)} state="done" />} title={a.patient_name} meta={meta(a)} onPress={() => openHistory(a)} />
+                    <Row leading={<SerialBadge value={String(a.serial_number)} state="done" />} title={a.patient_name} meta={meta(a)} onPress={() => setOpenId(a.id)} />
                   </View>
                 ))}
               </Card>
@@ -235,7 +244,8 @@ export default function DoctorToday() {
         ) : null}
       </ScrollView>
 
-      <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 12 }}>
+      {dock ? (
+      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 12 }}>
         {nextUp ? (
           <Key big label={t.nextPatient} sub={`#${nextUp.serial_number} · ${nextUp.patient_name}`} trailing="next" onPress={onNext} busy={q.next.isPending} />
         ) : (
@@ -250,8 +260,36 @@ export default function DoctorToday() {
           />
         )}
       </View>
+      ) : null}
+      <AppointmentSheet
+        appointment={opened}
+        onClose={() => setOpenId(null)}
+        role="doctor"
+        settings={q.settings.data}
+        onPatch={(id, change) => q.patch.mutateAsync({ id, change })}
+        onChanged={q.refresh}
+        onOpenHistory={(a) => {
+          setOpenId(null);
+          openHistory(a);
+        }}
+      />
+      <ChamberSettingsSheet chamberId={q.chamber.id} visible={sheet === 'settings'} onClose={() => setSheet(null)} role="doctor" />
+      <RemarksSheet chamberId={q.chamber.id} date={q.date} visible={sheet === 'remarks'} onClose={() => setSheet(null)} />
+      {q.date ? (
+        <AddPatientSheet
+          visible={sheet === 'add'}
+          onClose={() => setSheet(null)}
+          chamberId={q.chamber.id}
+          date={q.date}
+          nextSerial={total + 1}
+          onAdded={(a) => {
+            q.refresh();
+            show({ message: `#${a.serial_number} · ${a.patient_name}` });
+          }}
+        />
+      ) : null}
       <SetFollowUpSheet appointment={followUpFor} onClose={() => setFollowUpFor(null)} onSet={setFollowUp} />
-      <SnackbarHost bottom={BAR} />
+      <SnackbarHost bottom={dock ? BAR : 0} />
     </Desk>
   );
 }

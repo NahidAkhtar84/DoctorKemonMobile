@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OfflineError } from '@/api/client';
 import { cancelAppointment, type Appointment } from '@/api/scheduling';
 import { AddPatientSheet } from '@/components/AddPatientSheet';
+import { AppointmentSheet } from '@/components/AppointmentSheet';
+import { ChamberSettingsSheet } from '@/components/ChamberSettingsSheet';
+import { DayStepper } from '@/components/DayStepper';
+import { MetricsStrip } from '@/components/MetricsStrip';
 import { bnDigits, taka } from '@/i18n/format';
 import { assistant as t } from '@/i18n/strings';
 import { useQueue } from '@/state/queue';
@@ -31,15 +33,24 @@ import {
 
 type Seg = 'arrived' | 'booked' | 'done';
 
+const yesterday = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
 export default function AssistantQueue() {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
   const show = useSnack((s) => s.show);
   const q = useQueue();
   const { serving, waiting, booked, done } = q.sections;
   const [seg, setSeg] = useState<Seg>('arrived');
   const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const opened = openId ? ((q.day.data ?? []).find((a) => a.id === openId) ?? null) : null;
+  const isToday = !!q.date && q.date === q.today;
+  const canAdd = !q.isPast;
   const ios = Platform.OS === 'ios';
   const nextSerial = Math.max(0, ...(q.day.data ?? []).map((a) => a.serial_number)) + 1;
 
@@ -122,11 +133,11 @@ export default function AssistantQueue() {
       title={t.title}
       actions={
         <>
-          {ios && q.chamber ? <HeaderIcon name="plus" label={t.add.open} onPress={() => setAdding(true)} /> : null}
-          <HeaderIcon name="user" label="অ্যাকাউন্ট" onPress={() => router.push('/account')} />
+          {ios && q.chamber && canAdd ? <HeaderIcon name="plus" label={t.add.open} onPress={() => setAdding(true)} /> : null}
+          <HeaderIcon name="sliders" label="চেম্বারের সেটিংস" onPress={() => setSettingsOpen(true)} />
         </>
       }
-      sub={<QueueHeaderSub chamber={q.chamber} chambers={q.chambers} date={q.date} onPick={q.setChamberId} pickTitle="চেম্বার বেছে নিন" />}
+      sub={<QueueHeaderSub chamber={q.chamber} chambers={q.chambers} date={null} onPick={q.setChamberId} pickTitle="চেম্বার বেছে নিন" />}
     />
   );
 
@@ -160,12 +171,17 @@ export default function AssistantQueue() {
   return (
     <Desk>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
-        refreshControl={<RefreshControl refreshing={q.day.isRefetching} onRefresh={() => void q.day.refetch()} tintColor={p.tint} />}
+        contentContainerStyle={{ paddingBottom: 96 }}
+        refreshControl={<RefreshControl refreshing={q.day.isRefetching} onRefresh={q.refresh} tintColor={p.tint} />}
       >
         {header}
+        {q.date && q.today ? (
+          <DayStepper date={q.date} today={q.today} onChange={q.setDate} visitingDays={q.chamber.visiting_days} pastDays={1} />
+        ) : null}
+        <MetricsStrip m={q.metrics.data} />
 
-        <Card style={{ marginTop: 4 }}>
+        {isToday ? (
+        <Card style={{ marginTop: 12 }}>
           <View
             style={{
               flexDirection: 'row',
@@ -201,6 +217,7 @@ export default function AssistantQueue() {
             />
           </View>
         </Card>
+        ) : null}
 
         <View
           accessibilityRole="tablist"
@@ -284,6 +301,7 @@ export default function AssistantQueue() {
                   }
                   title={a.patient_name}
                   meta={meta(a)}
+                  onPress={() => setOpenId(a.id)}
                   trailing={
                     seg === 'booked' ? (
                       <Chip tone="tint" label={t.markArrived} onPress={() => markArrived(a)} />
@@ -303,7 +321,7 @@ export default function AssistantQueue() {
           )}
         </Card>
       </ScrollView>
-      {!ios ? (
+      {!ios && canAdd ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t.add.open}
@@ -311,7 +329,7 @@ export default function AssistantQueue() {
           style={({ pressed }) => ({
             position: 'absolute',
             right: 16,
-            bottom: insets.bottom + 16,
+            bottom: 16,
             height: 56,
             borderRadius: 18,
             paddingHorizontal: 18,
@@ -338,7 +356,17 @@ export default function AssistantQueue() {
           onAdded={onAdded}
         />
       ) : null}
-      <SnackbarHost bottom={ios ? 0 : 72} />
+      <AppointmentSheet
+        appointment={opened}
+        onClose={() => setOpenId(null)}
+        role="assistant"
+        settings={q.settings.data}
+        readOnly={!!q.date && !!q.today && q.date < q.today && q.date !== yesterday(q.today)}
+        onPatch={(id, change) => q.patch.mutateAsync({ id, change })}
+        onChanged={q.refresh}
+      />
+      <ChamberSettingsSheet chamberId={q.chamber.id} visible={settingsOpen} onClose={() => setSettingsOpen(false)} role="assistant" />
+      <SnackbarHost bottom={ios || !canAdd ? 0 : 72} />
     </Desk>
   );
 }

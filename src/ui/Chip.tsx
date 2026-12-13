@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { usePalette } from '@/theme';
 import { Icon } from './Icon';
+import type { IconName } from './icons';
 import { Text } from './Text';
 
 export type ChipTone = 'ok' | 'warn' | 'tint' | 'danger' | 'plain';
@@ -11,8 +12,9 @@ export type ChipTone = 'ok' | 'warn' | 'tint' | 'danger' | 'plain';
  * An enamel status chip. States a fact in full ("ফি দিয়েছেন", "Fee due").
  * Only `ok` is green (One Green Rule: emerald means confirmed).
  */
-export function Chip({ label, tone = 'plain', check, onPress, hint }: { label: string; tone?: ChipTone; check?: boolean; onPress?: () => void; hint?: string }) {
+export function Chip({ label, tone = 'plain', check, icon, onPress, hint }: { label: string; tone?: ChipTone; check?: boolean; icon?: IconName; onPress?: () => void; hint?: string }) {
   const p = usePalette();
+  if (!label) return null;
   const enamel = tone === 'ok' ? p.enamel.ok : tone === 'warn' ? p.enamel.warn : tone === 'danger' ? p.enamel.danger : tone === 'tint' ? p.enamel.sky : p.raised2;
   const fg = tone === 'ok' ? p.ok : tone === 'warn' ? p.warn : tone === 'danger' ? p.danger : tone === 'tint' ? p.onTintSoft : p.label2;
   const body = (pressed: boolean) => (
@@ -23,6 +25,7 @@ export function Chip({ label, tone = 'plain', check, onPress, hint }: { label: s
         <Text size={12.5} weight="semibold" color={fg} numberOfLines={1}>
           {label}
         </Text>
+        {icon ? <Icon name={icon} size={13} color={fg} strokeWidth={2.4} /> : null}
       </View>
     </View>
   );

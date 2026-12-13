@@ -1,17 +1,22 @@
 import { useSession } from '@/state/session';
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8055').replace(/\/$/, '');
+/** The website, for pages the app hands off to (public profile, legal). */
+export const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL ?? 'https://doctorkemon.com').replace(/\/$/, '');
 
 /** Standard error envelope from apps/core/exception_handler.py. */
 export class ApiError extends Error {
   status: number;
   code: string;
   fields?: Record<string, unknown>;
-  constructor(status: number, code: string, detail: string, fields?: Record<string, unknown>) {
+  /** The raw response body, for endpoints that put extras beside the error (e.g. send-otp's retry_after_seconds). */
+  data?: Record<string, unknown>;
+  constructor(status: number, code: string, detail: string, fields?: Record<string, unknown>, data?: Record<string, unknown>) {
     super(detail);
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.data = data;
   }
 }
 
@@ -72,9 +77,13 @@ async function toError(res: Response): Promise<ApiError> {
   } catch {
     // non-JSON error page
   }
-  const err = (body as { error?: { code?: string; detail?: string; fields?: Record<string, unknown> } } | null)?.error;
-  const detail = err?.detail ?? (body as { detail?: string } | null)?.detail ?? `HTTP ${res.status}`;
-  return new ApiError(res.status, err?.code ?? 'error', detail, err?.fields);
+  const raw = (body ?? {}) as Record<string, unknown>;
+  // Two shapes: the standard envelope `{error: {code, detail, fields}}`, and
+  // send-otp's flat `{success: false, error: "<code>", detail, ...extras}`.
+  const env = typeof raw.error === 'object' && raw.error ? (raw.error as { code?: string; detail?: string; fields?: Record<string, unknown> }) : null;
+  const code = env?.code ?? (typeof raw.error === 'string' ? raw.error : 'error');
+  const detail = env?.detail ?? (typeof raw.detail === 'string' ? raw.detail : `HTTP ${res.status}`);
+  return new ApiError(res.status, code, detail, env?.fields, raw);
 }
 
 export async function api<T>(path: string, opts: Options = {}): Promise<T> {

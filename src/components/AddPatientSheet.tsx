@@ -1,17 +1,16 @@
 import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 
 import { ApiError, OfflineError } from '@/api/client';
 import { createAppointment, searchPatients, type Appointment, type PatientSuggestion } from '@/api/scheduling';
-import { bnDigits } from '@/i18n/format';
-import { assistant } from '@/i18n/strings';
+import { num } from '@/i18n/format';
+import { addPatientEn, assistant } from '@/i18n/strings';
 import { groupLocal, isValidBDPhone, toInternationalBDPhone, toLocalDigits } from '@/lib/phone';
-import { fonts, usePalette } from '@/theme';
-import { Card, Icon, Key, Text } from '@/ui';
+import { fonts, useLang, usePalette } from '@/theme';
+import { ask, Card, Icon, Key, Text } from '@/ui';
 
-const t = assistant.add;
 const latin = (s: string) => s.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 
 type Props = {
@@ -45,6 +44,10 @@ export function AddPatientSheet(props: Props) {
 }
 
 function SheetBody({ onClose, chamberId, date, nextSerial, onAdded }: Props) {
+  const lang = useLang();
+  const bn = lang === 'bn';
+  const t = bn ? { ...assistant.add, years: assistant.years, offline: assistant.offline } : addPatientEn;
+  const bnDigits = (v: string | number) => num(v, lang);
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const [local, setLocal] = useState('');
@@ -94,13 +97,13 @@ function SheetBody({ onClose, chamberId, date, nextSerial, onAdded }: Props) {
     } catch (e) {
       setBusy(false);
       if (e instanceof ApiError && e.code === 'inactive_chamber_day') {
-        Alert.alert(t.inactiveTitle, t.inactiveBody, [
-          { text: t.cancel, style: 'cancel' },
-          { text: t.inactiveYes, onPress: () => submit(true) },
+        ask(t.inactiveTitle, t.inactiveBody, [
+          { label: t.inactiveYes, onPress: () => submit(true) },
+          { label: t.cancel, style: 'cancel' },
         ]);
         return;
       }
-      setError(e instanceof OfflineError ? assistant.offline : e instanceof Error ? e.message : String(e));
+      setError(e instanceof OfflineError ? t.offline : e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -257,9 +260,9 @@ function SheetBody({ onClose, chamberId, date, nextSerial, onAdded }: Props) {
                 </Text>
                 <Text size={13} tone="label2" numberOfLines={1}>
                   {[
-                    `+৮৮০ ${bnDigits(groupLocal(toLocalDigits(s.phone)))}`,
+                    `${bn ? '+৮৮০' : '+880'} ${bnDigits(groupLocal(toLocalDigits(s.phone)))}`,
                     s.gender === 'F' ? t.female : s.gender === 'M' ? t.male : null,
-                    s.age_years != null ? assistant.years(bnDigits(s.age_years)) : null,
+                    s.age_years != null ? t.years(bnDigits(s.age_years)) : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}

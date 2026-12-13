@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Linking, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Linking, Pressable, RefreshControl, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
-import { attachVisitRx, medicalHistory, saveReview, type Paged, type ReviewPatch, type Visit, type VisitReview } from '@/api/reviews';
+import { attachVisitRx, deleteVisitRx, medicalHistory, saveReview, type Paged, type ReviewPatch, type Visit, type VisitReview } from '@/api/reviews';
+import { AccessRequests } from '@/components/AccessRequests';
 import { FollowUpSheet } from '@/components/FollowUpSheet';
 import { capturePrescription, choosePhotoSource, PermissionDenied, type PhotoSource } from '@/native/prescriptionPhoto';
 import { bnDigits, dayLabel, todayISO } from '@/i18n/format';
 import { patient } from '@/i18n/strings';
 import { fonts, usePalette } from '@/theme';
-import { BackHeader, Card, Chip, Choice, Desk, Empty, Groove, Icon, Key, SnackbarHost, Text, useSnack } from '@/ui';
+import { ask as showNotice, HomeHeader, Card, Chip, Choice, Desk, Empty, Groove, Icon, Key, SnackbarHost, Text, useSnack } from '@/ui';
 
 const t = patient.visits;
 type Pages = InfiniteData<Paged<Visit>, number>;
@@ -40,15 +41,31 @@ export default function Visits() {
   const patchVisit = (id: string, fn: (v: Visit) => Visit) =>
     qc.setQueryData<Pages>(['visits'], (d) => (d ? { ...d, pages: d.pages.map((pg) => ({ ...pg, results: pg.results.map((v) => (v.appointment_id === id ? fn(v) : v)) })) } : d));
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/patient'));
-
   return (
     <Desk>
-      <BackHeader title={t.title} onBack={back} backLabel={patient.back} />
       {q.isLoading ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={p.tint} />
+        <>
+          <HomeHeader title={t.title} />
+          <ActivityIndicator style={{ marginTop: 40 }} color={p.tint} />
+        </>
       ) : (
         <FlatList
+          ListHeaderComponent={
+            <>
+              <HomeHeader title={t.title} />
+              <AccessRequests />
+            </>
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={q.isRefetching && !q.isFetchingNextPage}
+              onRefresh={() => {
+                void q.refetch();
+                void qc.invalidateQueries({ queryKey: ['history-access'] });
+              }}
+              tintColor={p.tint}
+            />
+          }
           data={visits}
           keyExtractor={(v) => v.appointment_id}
           contentContainerStyle={{ paddingTop: 4, paddingBottom: 48, gap: 14 }}
@@ -62,9 +79,9 @@ export default function Visits() {
               open={open === item.appointment_id}
               onToggle={() => setOpen((o) => (o === item.appointment_id ? null : item.appointment_id))}
               onReview={(review) => patchVisit(item.appointment_id, (v) => ({ ...v, review }))}
-              onRx={(prescriptions) => {
+              onRx={(prescriptions, added = true) => {
                 patchVisit(item.appointment_id, (v) => ({ ...v, prescriptions }));
-                show({ message: t.rxAdded });
+                if (added) show({ message: t.rxAdded });
               }}
               onFollowUp={() => setFollowUpFor(item.appointment_id)}
             />
@@ -100,7 +117,7 @@ function VisitCard({
   open: boolean;
   onToggle: () => void;
   onReview: (r: VisitReview) => void;
-  onRx: (rx: Visit['prescriptions']) => void;
+  onRx: (rx: Visit['prescriptions'], added?: boolean) => void;
   onFollowUp: () => void;
 }) {
   const p = usePalette();
@@ -150,7 +167,7 @@ function VisitCard({
   );
 }
 
-function Prescriptions({ v, onRx }: { v: Visit; onRx: (rx: Visit['prescriptions']) => void }) {
+function Prescriptions({ v, onRx }: { v: Visit; onRx: (rx: Visit['prescriptions'], added?: boolean) => void }) {
   const p = usePalette();
   const [busy, setBusy] = useState(false);
 
@@ -164,7 +181,7 @@ function Prescriptions({ v, onRx }: { v: Visit; onRx: (rx: Visit['prescriptions'
         onRx([...r.prescriptions, ...v.prescriptions.filter((x) => x.from_doctor)]);
       }
     } catch (e) {
-      Alert.alert(e instanceof PermissionDenied ? t.permission : t.rxFailed);
+      showNotice(e instanceof PermissionDenied ? t.permission : t.rxFailed);
     } finally {
       setBusy(false);
     }
@@ -182,8 +199,8 @@ function Prescriptions({ v, onRx }: { v: Visit; onRx: (rx: Visit['prescriptions'
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {v.prescriptions.map((rx) => (
+          <View key={rx.id}>
           <Pressable
-            key={rx.id}
             accessibilityRole="imagebutton"
             accessibilityLabel={rx.from_doctor ? `${t.rx}, ${t.rxFromDoctor}` : t.rx}
             disabled={!rx.url}
@@ -203,6 +220,34 @@ function Prescriptions({ v, onRx }: { v: Visit; onRx: (rx: Visit['prescriptions'
               </View>
             ) : null}
           </Pressable>
+          {!rx.from_doctor ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="ছবিটা সরিয়ে দিন"
+              hitSlop={8}
+              onPress={() =>
+                showNotice('প্রেসক্রিপশনের ছবিটা সরিয়ে দেবেন?', undefined, [
+                  {
+                    label: 'সরিয়ে দিন',
+                    style: 'destructive',
+                    onPress: async () => {
+                      try {
+                        await deleteVisitRx(v.appointment_id, rx.id);
+                        onRx(v.prescriptions.filter((x) => x.id !== rx.id), false);
+                      } catch (e) {
+                        showNotice(e instanceof Error ? e.message : String(e));
+                      }
+                    },
+                  },
+                  { label: 'বাদ দিন', style: 'cancel' },
+                ])
+              }
+              style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: p.surface, boxShadow: p.shadow.liftSm, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="x" size={14} color={p.danger} />
+            </Pressable>
+          ) : null}
+          </View>
         ))}
         <Pressable
           accessibilityRole="button"

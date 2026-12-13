@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canBook, doctorNameBn, doctorProfile, weekdayName, type Chamber, type BookingResult } from '@/api/doctors';
 import { BookingSheet } from '@/components/BookingSheet';
+import { DoctorReviewsSection } from '@/components/DoctorReviewsSection';
 import { bnDigits, clock, taka, todayISO } from '@/i18n/format';
 import { patient } from '@/i18n/strings';
 import { usePalette } from '@/theme';
@@ -222,6 +223,7 @@ export default function DoctorProfileScreen() {
             );
           })}
         </View>
+        <DoctorReviewsSection d={d} />
       </ScrollView>
 
       {bookable ? (

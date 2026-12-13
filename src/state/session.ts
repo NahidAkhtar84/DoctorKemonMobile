@@ -13,6 +13,8 @@ export type SessionUser = {
   nameEn: string;
   nameBn: string;
   doctorProfileId: string | null;
+  /** False while staff verify a new doctor's BMDC; absent on old saved sessions (treated as verified). */
+  verified?: boolean;
 };
 
 /** Shape of build_token_response (apps/users/services/otp_service.py). */
@@ -75,6 +77,7 @@ export const useSession = create<State>((set) => ({
       nameEn: t.full_name_en,
       nameBn: t.full_name_bn,
       doctorProfileId: t.doctor_profile_id,
+      verified: t.is_verified !== false,
     };
     await Promise.all([setItem(K_ACCESS, t.access), setItem(K_REFRESH, t.refresh), setItem(K_USER, JSON.stringify(user))]);
     set({ access: t.access, refresh: t.refresh, user });

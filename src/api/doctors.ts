@@ -26,8 +26,16 @@ export type DoctorCard = {
   }[];
 };
 
-export const searchDoctors = (search: string, page = 1) =>
-  api<Page<DoctorCard>>('doctor-profiles/search/', { query: { search, page }, auth: false });
+export type SearchFilters = { specialization_group_ids?: string; division_id?: string; district_id?: string };
+
+export const searchDoctors = (search: string, page = 1, filters: SearchFilters = {}) =>
+  api<Page<DoctorCard>>('doctor-profiles/search/', { query: { search, page, ...filters }, auth: false });
+
+export type Place = { id: string; name_en: string; name_bn: string | null };
+const list = <T,>(r: T[] | Page<T>) => (Array.isArray(r) ? r : r.results);
+export const specializationGroups = () => api<Page<Place> | Place[]>('specialization-groups/', { query: { page: 1, page_size: 100 }, auth: false }).then(list);
+export const divisions = () => api<Page<Place> | Place[]>('divisions/', { query: { page: 1, page_size: 100 }, auth: false }).then(list);
+export const districts = (divisionId: string) => api<Page<Place> | Place[]>('districts/', { query: { division_id: divisionId, page: 1, page_size: 100 }, auth: false }).then(list);
 
 /** "ডাঃ <name>" — patient-facing names always carry the Bangla prefix. */
 export function doctorNameBn(d: DoctorCard): string {

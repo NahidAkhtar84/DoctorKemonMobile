@@ -1,8 +1,9 @@
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { QueueChamber } from '@/api/scheduling';
 import { dayLabel } from '@/i18n/format';
 import { useLang, usePalette } from '@/theme';
+import { ask } from './Dialog';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -27,9 +28,9 @@ export function QueueHeaderSub({ chamber, chambers, date, onPick, pickTitle }: {
       accessibilityHint={pickTitle}
       hitSlop={8}
       onPress={() =>
-        Alert.alert(pickTitle, undefined, [
-          ...chambers.map((c) => ({ text: c.chamber_name, onPress: () => onPick(c.id) })),
-          { text: lang === 'bn' ? 'বন্ধ করুন' : 'Cancel', style: 'cancel' as const },
+        ask(pickTitle, undefined, [
+          ...chambers.map((c) => ({ label: c.id === chamber?.id ? `${c.chamber_name}  ✓` : c.chamber_name, onPress: () => onPick(c.id) })),
+          { label: lang === 'bn' ? 'বন্ধ করুন' : 'Cancel', style: 'cancel' as const },
         ])
       }
     >

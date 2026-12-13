@@ -21,6 +21,7 @@ import { registerForPush, routeOf, useLastNotificationResponse } from '@/native/
 import { queryClient } from '@/state/queryClient';
 import { useSession } from '@/state/session';
 import { dark, light } from '@/theme/tokens';
+import { DialogHost } from '@/ui/Dialog';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -83,23 +84,21 @@ export default function RootLayout() {
           <Stack.Protected guard={!kind}>
             <Stack.Screen name="login" />
           </Stack.Protected>
+          {/* Each role is its own stack: a tab group plus the detail screens pushed over it. */}
           <Stack.Protected guard={kind === 'doctor'}>
-            <Stack.Screen name="doctor/index" />
-            <Stack.Screen name="doctor/patient" />
+            <Stack.Screen name="doctor" />
           </Stack.Protected>
           <Stack.Protected guard={kind === 'assistant'}>
-            <Stack.Screen name="assistant/index" />
+            <Stack.Screen name="assistant" />
           </Stack.Protected>
           <Stack.Protected guard={kind === 'patient'}>
-            <Stack.Screen name="patient/index" />
-            <Stack.Screen name="patient/ticket/[id]" />
-            <Stack.Screen name="patient/doctor/[id]" />
-            <Stack.Screen name="patient/visits" />
+            <Stack.Screen name="patient" />
           </Stack.Protected>
           <Stack.Protected guard={!!kind}>
             <Stack.Screen name="account" />
           </Stack.Protected>
         </Stack>
+        <DialogHost />
       </QueryClientProvider>
     </SafeAreaProvider>
   );
